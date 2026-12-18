@@ -1,0 +1,24 @@
+const C = require('../src/core.js');
+const d = require('../data/fem20_250mT.json');
+const buf = Buffer.from(d.b64, 'base64');
+const grid = new Float32Array(buf.buffer, buf.byteOffset, d.nk*d.nth);
+const m = C.femModel(grid, d.nk, d.nth, d.dk, 'FEM');
+const show = (name, ki, f0 = 9, psi = 0) => {
+  const r = C.phaseMatch(m, ki, f0, psi);
+  const I = r.incident;
+  console.log(`\n${name}: inc k=(${I.k.map(x=>x.toFixed(1))}) |k|=${I.kabs.toFixed(1)} ${I.cont} cos=${I.cos.toFixed(2)} kAngle=${I.kAngle.toFixed(1)} beam=${I.beam.toFixed(1)} v=${I.v.toFixed(3)} otherSide=${I.otherSide}`);
+  for (const w of [...r.reflected, ...r.transmitted]) console.log(`  ${w.name} ${w.role} k=(${w.k.map(x=>x.toFixed(2))}) |k|=${w.kabs.toFixed(1)} ${w.cont} ${w.cos>0?'fwd':'bwd'} angle=${w.angle.toFixed(1)} v=${w.v.toFixed(3)}`);
+};
+console.log('f(0)=', m.f(0,0), ' f(60.8,55.5)=', m.f(60.8,55.5));
+show('A0', [0, -131.9]);
+show('B', [94.0, -76.6]);
+show('C inner bwd', [60.8, 55.5]);
+show('C mirrored point (-60.8,-55.5): incidence from the other side', [-60.8, -55.5]);
+show('A rotated: interface perp M, k || M (psi=90)', [129.6, 0], 9, 90);
+const t0 = Date.now(); const G = C.sampleGrid(m, 160, 401); const t1 = Date.now(); const segs = C.contour(G, 9); const t2 = Date.now();
+console.log('grid ms', t1-t0, 'contour ms', t2-t1, 'segments', segs.length);
+const s = C.snap(m, segs, 61, 56, 9); console.log('snap', s.k.map(x=>x.toFixed(2)), 'f=', m.f(...s.k).toFixed(6));
+const tm = C.thinModel({d: 2e-9, Q: 1.2, B: 0.380, kmax: 120});
+const mm=m; global.M2=tm;
+const show2=(name,ki,f0,psi)=>{const r=C.phaseMatch(tm,ki,f0,psi);const I=r.incident;console.log(`\n${name}: inc k=(${I.k.map(x=>x.toFixed(1))}) |k|=${I.kabs.toFixed(1)} ${I.cont} beam=${I.beam.toFixed(1)} v=${I.v.toFixed(3)}`);for(const w of [...r.reflected,...r.transmitted])console.log(`  ${w.name} ${w.role} k=(${w.k.map(x=>x.toFixed(2))}) |k|=${w.kabs.toFixed(1)} ${w.cont} ${w.cos>0?'fwd':'bwd'} angle=${w.angle.toFixed(1)} v=${w.v.toFixed(3)}`);};
+show2('thin 2 nm 380 mT 2 GHz 25 deg', [48.2*Math.sin(25*Math.PI/180), -48.2*Math.cos(25*Math.PI/180)], 2.0, 0);

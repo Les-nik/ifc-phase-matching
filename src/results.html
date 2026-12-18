@@ -1,0 +1,45 @@
+<style>
+.res{padding:4px max(4vw,16px) 28px;max-width:1240px;display:grid;gap:16px}
+.res h2{font-size:24px}
+.inc{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.inc{grid-template-columns:minmax(0,1fr)}}
+#incTxt{font-variant-numeric:tabular-nums;margin:6px 0 0}
+#warn{color:var(--accent);font-size:14px;margin:4px 0 0}
+#rays{width:100%;height:auto;display:block;background:var(--soft);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:500;color:var(--muted);font-size:14px}
+th:first-child,td:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
+td.b{color:var(--bwd);font-weight:500}td.f{color:var(--fwd);font-weight:500}
+td.w::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--c)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+#saved{margin:0;padding-left:1.2em;font-size:14px}
+#saved li{margin:4px 0}
+#copied{font-size:14px;color:var(--muted)}
+</style>
+<section class="res" aria-label="Result">
+  <div class="inc">
+    <div>
+      <h2>Incident wave and phase-matched waves</h2>
+      <p id="incTxt"></p>
+      <p id="warn"></p>
+    </div>
+    <svg id="rays" viewBox="0 0 400 230" role="img" aria-label="Beam directions at the interface"></svg>
+  </div>
+  <div class="scroll">
+    <table class="stack" id="tbl">
+      <thead><tr><th>wave</th><th>contour</th><th>k<sub>∥</sub></th><th>k<sub>⊥</sub></th><th>k<sub>x</sub> (∥ M)</th><th>k<sub>y</sub></th><th>|k|</th><th>λ (nm)</th><th>cos(k, v<sub>g</sub>)</th><th>beam (°)</th><th>|v<sub>g</sub>| (km/s)</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </div>
+  <p class="note">k in rad/µm. k<sub>∥</sub> along the interface, k<sub>⊥</sub> along the normal pointing to the side of the incident wave. The beam angle is the direction of v<sub>g</sub> from the normal: positive when the beam moves sideways in the same direction as the incident beam, negative for negative reflection or refraction. r1 is the specular reflection, t1 the incident wave continued behind a groove, t<sub>n</sub> the mirror image of r<sub>n</sub> with respect to the interface (where it exists). Dashed rays are backward waves.</p>
+  <div class="acts">
+    <button id="copy" type="button">Copy description</button>
+    <button id="add" type="button">Add to list</button>
+    <button id="copyAll" type="button">Copy list</button>
+    <button id="clear" type="button">Clear list</button>
+    <span id="copied" aria-live="polite"></span>
+  </div>
+  <ol id="saved"></ol>
+  <p class="note">FEM data: COMSOL dispersion surface (81 values of k up to 160 rad/µm × 33 directions), spline interpolation; phase matching up to 158 rad/µm (dotted circle in the plot). Analytic model: thickness-averaged dispersion of a thin film (M<sub>S</sub> = 1344 kA/m, A = 13.6 pJ/m, |γ| = 176 rad GHz/T), field along M; valid for ultrathin films. Rotating the field assumes that M follows it (uniform in-plane state) and that the dispersion depends only on the angle between k and M; the static field at the interface, which changes with the angle, is not included.</p>
+</section>

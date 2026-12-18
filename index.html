@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IFC phase matching</title>
+<meta name="claude:search" content="Interactive tool for spin-wave reflection and refraction by phase matching on isofrequency contours (IFC). Click a point on the contour to choose the incident wave; the page finds the reflected and transmitted waves, their wavevectors, group-velocity directions and beam angles, and draws them in k-space and as rays. Contours are coloured by the cosine of the angle between k and the group velocity, so forward and backward waves are told apart. Models: FEM surface of a 20 nm CoFeB film at 250 mT and the analytic thin-film model; the view can keep either the magnetisation or the interface fixed.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--ink:light-dark(#0d0f11,#eef1f3);--panel:light-dark(#d5dbe0,#22272c);--muted:light-dark(#4c5560,#a3adb7);--line:light-dark(#b9c1c8,#3a4249);--soft:light-dark(#eef1f3,#1d2125);--accent:#e8251a;--fwd:light-dark(#2166ac,#6fa8e0);--bwd:light-dark(#b2182b,#ef6f6c);--mid:light-dark(#9a9a9a,#8a8a8a);--rcol:light-dark(#e06a10,#ff9955);--tcol:light-dark(#00897b,#33c2b0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+header{padding:20px max(4vw,16px) 12px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(28px,4vw,40px)}
+header p{margin:0;color:var(--muted);max-width:62ch}
+.main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;padding:0 max(4vw,16px) 20px;max-width:1240px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.plot{background:var(--soft);border-radius:8px;padding:12px}
+#cv{width:100%;aspect-ratio:1;display:block;touch-action:manipulation;cursor:crosshair;border-radius:4px}
+.cbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:10px;font-size:14px;color:var(--muted)}
+.cbar i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--bwd),var(--mid),var(--fwd))}
+.keys{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-size:14px;color:var(--muted)}
+.keys span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--c);border:2px solid var(--c)}
+#hover{min-height:1.5em;font-size:14px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.ctl{background:var(--panel);border-radius:8px;padding:16px;display:grid;gap:14px;align-content:start}
+.ctl label{display:grid;gap:4px;font-size:14px;font-weight:500}
+.ctl input[type=number],.ctl select{min-height:44px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);width:100%}
+.ctl input[type=range]{width:100%;accent-color:var(--accent);min-height:32px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.row>label{flex:1 1 90px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{flex:1 1 140px}
+.chk{display:flex!important;grid-template-columns:none;align-items:center;gap:10px;font-weight:400!important;min-height:32px}
+.chk input{width:20px;height:20px;accent-color:var(--accent)}
+.note{font-size:13px;color:var(--muted);margin:0}
+#thin[hidden]{display:none}
+.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header>
+  <h1>IFC phase matching</h1>
+  <p>Click a contour to choose the incident wave. The contour colour is the cosine of the angle between k and v<sub>g</sub>: blue for forward waves, red for backward waves.</p>
+</header>
+<div class="main">
+  <section class="plot" aria-label="Isofrequency contours">
+    <canvas id="cv" tabindex="0" aria-label="k-plane: click a contour to choose the incident wave"></canvas>
+    <div class="cbar"><span>−1 backward</span><i></i><span>+1 forward</span></div>
+    <div class="keys"><span style="--c:var(--ink)">incident (i)</span><span style="--c:var(--rcol)">reflected (r)</span><span style="--c:var(--tcol)">transmitted (t)</span></div>
+    <div id="hover">Hover over a contour to read k and cos(k, v<sub>g</sub>).</div>
+  </section>
+  <section class="ctl" aria-label="Settings">
+    <label><span>Model</span>
+      <select id="model">
+        <option value="fem">CoFeB 20 nm, Q = 0.6, 250 mT (FEM)</option>
+        <option value="thin">Thin CoFeB film, analytic model</option>
+      </select>
+    </label>
+    <div id="thin" class="row" hidden>
+      <label><span>d (nm)</span><input id="d" type="number" step="0.1" min="0.5" value="2"></label>
+      <label><span>Q</span><input id="Q" type="number" step="0.01" min="0" value="1.2"></label>
+      <label><span>μ<sub>0</sub>H (mT)</span><input id="B" type="number" step="0.1" min="0" value="380"></label>
+      <label><span>k range (rad/µm)</span><input id="K" type="number" step="5" min="20" max="400" value="100"></label>
+    </div>
+    <label><span>Frequency: <b id="fval"></b> GHz</span>
+      <input id="fr" type="range" min="6" max="16" step="0.01" value="9">
+    </label>
+    <label><span>Angle between M (field) and the interface: <b id="aval"></b>°</span>
+      <input id="ar" type="range" min="0" max="180" step="0.5" value="0">
+    </label>
+    <div class="row">
+      <label><span>f (GHz)</span><input id="f" type="number" step="0.01" value="9"></label>
+      <label><span>angle (°)</span><input id="psi" type="number" step="0.5" min="0" max="180" value="0"></label>
+    </div>
+    <div class="seg" role="group" aria-label="Interface direction">
+      <button id="par" type="button">interface ∥ M</button>
+      <button id="perp" type="button">interface ⟂ M</button>
+    </div>
+    <div class="seg" role="group" aria-label="View">
+      <button id="vM" type="button">M fixed (k<sub>x</sub> ∥ M)</button>
+      <button id="vI" type="button">interface fixed (field rotates)</button>
+    </div>
+    <div class="row">
+      <label><span>incident k<sub>x</sub></span><input id="kix" type="number" step="0.1"></label>
+      <label><span>incident k<sub>y</sub></span><input id="kiy" type="number" step="0.1"></label>
+      <button id="setk" type="button">Set</button>
+    </div>
+    <label><span>Case from the angles_20nm runs (FEM, 9 GHz)</span>
+      <select id="preset">
+        <option value="">choose…</option>
+        <option value="A0">A0: outer, normal incidence, k ⟂ M</option>
+        <option value="A">A: outer, k ∥ M, interface ⟂ M</option>
+        <option value="B">B: outer, k at 50.8°</option>
+        <option value="C">C: inner, backward wave, k at 47.6°</option>
+      </select>
+    </label>
+    <label class="chk"><input id="shade" type="checkbox" checked><span>shade f &lt; f<sub>0</sub></span></label>
+    <label class="chk"><input id="trans" type="checkbox" checked><span>transmitted waves (groove: same medium on both sides)</span></label>
+    <p class="note" id="mnote"></p>
+    <p class="note">k<sub>x</sub> along M, k<sub>y</sub> perpendicular to M (rad/µm). A point typed in or chosen from the list is moved onto the contour. With the interface fixed, the angle slider rotates the field and the contour turns with M.</p>
+  </section>
+</div>
+<style>
+.res{padding:4px max(4vw,16px) 28px;max-width:1240px;display:grid;gap:16px}
+.res h2{font-size:24px}
+.inc{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.inc{grid-template-columns:minmax(0,1fr)}}
+#incTxt{font-variant-numeric:tabular-nums;margin:6px 0 0}
+#warn{color:var(--accent);font-size:14px;margin:4px 0 0}
+#rays{width:100%;height:auto;display:block;background:var(--soft);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:500;color:var(--muted);font-size:14px}
+th:first-child,td:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
+td.b{color:var(--bwd);font-weight:500}td.f{color:var(--fwd);font-weight:500}
+td.w::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--c)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+#saved{margin:0;padding-left:1.2em;font-size:14px}
+#saved li{margin:4px 0}
+#copied{font-size:14px;color:var(--muted)}
+</style>
+<section class="res" aria-label="Result">
+  <div class="inc">
+    <div>
+      <h2>Incident wave and phase-matched waves</h2>
+      <p id="incTxt"></p>
+      <p id="warn"></p>
+    </div>
+    <svg id="rays" viewBox="0 0 400 230" role="img" aria-label="Beam directions at the interface"></svg>
+  </div>
+  <div class="scroll">
+    <table class="stack" id="tbl">
+      <thead><tr><th>wave</th><th>contour</th><th>k<sub>∥</sub></th><th>k<sub>⊥</sub></th><th>k<sub>x</sub> (∥ M)</th><th>k<sub>y</sub></th><th>|k|</th><th>λ (nm)</th><th>cos(k, v<sub>g</sub>)</th><th>beam (°)</th><th>|v<sub>g</sub>| (km/s)</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </div>
+  <p class="note">k in rad/µm. k<sub>∥</sub> along the interface, k<sub>⊥</sub> along the normal pointing to the side of the incident wave. The beam angle is the direction of v<sub>g</sub> from the normal: positive when the beam moves sideways in the same direction as the incident beam, negative for negative reflection or refraction. r1 is the specular reflection, t1 the incident wave continued behind a groove, t<sub>n</sub> the mirror image of r<sub>n</sub> with respect to the interface (where it exists). Dashed rays are backward waves.</p>
+  <div class="acts">
+    <button id="copy" type="button">Copy description</button>
+    <button id="add" type="button">Add to list</button>
+    <button id="copyAll" type="button">Copy list</button>
+    <button id="clear" type="button">Clear list</button>
+    <span id="copied" aria-live="polite"></span>
+  </div>
+  <ol id="saved"></ol>
+  <p class="note">FEM data: COMSOL dispersion surface (81 values of k up to 160 rad/µm × 33 directions), spline interpolation; phase matching up to 158 rad/µm (dotted circle in the plot). Analytic model: thickness-averaged dispersion of a thin film (M<sub>S</sub> = 1344 kA/m, A = 13.6 pJ/m, |γ| = 176 rad GHz/T), field along M; valid for ultrathin films. Rotating the field assumes that M follows it (uniform in-plane state) and that the dispersion depends only on the angle between k and M; the static field at the interface, which changes with the angle, is not included.</p>
+</section>
+<script type="application/json" id="femdata">{"nk": 161, "nth": 65, "dk": 1.0, "b64": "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"}</script>
+<script>
+// Core of the IFC phase-matching tool: dispersion models, contours, snapping, phase matching.
+// k in rad/um, f in GHz, group velocity in km/s (v = 2 pi df/dk). Frame: kx along M, ky perpendicular to M.
+const TAU = 2*Math.PI;
+
+function cr(p0, p1, p2, p3, t) {           // Catmull-Rom
+  return 0.5*(2*p1 + (p2 - p0)*t + (2*p0 - 5*p1 + 4*p2 - p3)*t*t + (3*p1 - p0 - 3*p2 + p3)*t*t*t);
+}
+
+// FEM surface on a polar grid: f(k, th), th = angle of k from the ky axis (normal to M), 0..pi/2, symmetric in kx, ky
+function femModel(grid, nk, nth, dk, label) {
+  const dth = (Math.PI/2)/(nth - 1);
+  const kmax = (nk - 3)*dk;
+  const at = (ik, it) => {
+    if (ik < 0) ik = -ik;
+    if (it < 0) it = -it;
+    if (it > nth - 1) it = 2*(nth - 1) - it;
+    return grid[ik*nth + it];
+  };
+  function f(kx, ky) {
+    const k = Math.hypot(kx, ky);
+    if (k > kmax) return NaN;
+    const th = Math.atan2(Math.abs(kx), Math.abs(ky));
+    const u = k/dk, v = th/dth;
+    const i = Math.floor(u), j = Math.floor(v), tu = u - i, tv = v - j;
+    const row = di => cr(at(i + di, j - 1), at(i + di, j), at(i + di, j + 1), at(i + di, j + 2), tv);
+    return cr(row(-1), row(0), row(1), row(2), tu);
+  }
+  return {f, kmax, label};
+}
+
+// thin-film analytic model (thickness-averaged), CoFeB parameters by default; field B in T along M
+function thinModel(p) {
+  const mu0 = 4e-7*Math.PI, Ms = p.Ms ?? 1344e3, A = p.A ?? 13.6e-12, g = p.gamma ?? 176e9;
+  const d = p.d, Q = p.Q, B = p.B;
+  const wM = g*mu0*Ms, h = B/(mu0*Ms), l2 = 2*A/(mu0*Ms*Ms);
+  const P = kd => { kd = Math.max(Math.abs(kd), 1e-12); return 1 + Math.expm1(-kd)/kd; };
+  function f(kx, ky) {
+    const k = Math.hypot(kx, ky)*1e6;
+    const s2 = k > 0 ? (ky*1e6)**2/(k*k) : 0;
+    const P0 = P(k*d);
+    const w = wM*wM*(h + l2*k*k + P0*s2)*(h + l2*k*k + 1 - P0 - Q);
+    return w > 0 ? Math.sqrt(w)/TAU/1e9 : NaN;
+  }
+  return {f, kmax: p.kmax ?? 150, label: p.label};
+}
+
+function vg(m, kx, ky, h = 0.01) {         // km/s
+  return [TAU*(m.f(kx + h, ky) - m.f(kx - h, ky))/(2*h), TAU*(m.f(kx, ky + h) - m.f(kx, ky - h))/(2*h)];
+}
+
+// sampled surface on an N x N grid over [-K, K]^2 (computed once per model)
+function sampleGrid(m, K, N) {
+  const z = new Float64Array(N*N), s = 2*K/(N - 1);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) z[j*N + i] = m.f(-K + i*s, -K + j*s);
+  return {z, K, N, s};
+}
+
+// marching squares: segments [x1, y1, x2, y2] of the level f0
+function contour(G, f0) {
+  const {z, K, N, s} = G, out = [];
+  const X = i => -K + i*s;
+  for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
+    const a = z[j*N + i] - f0, b = z[j*N + i + 1] - f0, c = z[(j + 1)*N + i + 1] - f0, d = z[(j + 1)*N + i] - f0;
+    if (!(isFinite(a) && isFinite(b) && isFinite(c) && isFinite(d))) continue;
+    const p = [];
+    if ((a < 0) !== (b < 0)) p.push([X(i) + s*a/(a - b), X(j)]);
+    if ((b < 0) !== (c < 0)) p.push([X(i + 1), X(j) + s*b/(b - c)]);
+    if ((c < 0) !== (d < 0)) p.push([X(i) + s*d/(d - c), X(j + 1)]);
+    if ((d < 0) !== (a < 0)) p.push([X(i), X(j) + s*a/(a - d)]);
+    if (p.length === 2) out.push([p[0][0], p[0][1], p[1][0], p[1][1]]);
+    else if (p.length === 4) {             // saddle: pair by the centre value
+      const ctr = (a + b + c + d)/4;
+      if ((ctr < 0) === (a < 0)) { out.push([...p[0], ...p[1]]); out.push([...p[2], ...p[3]]); }
+      else { out.push([...p[0], ...p[3]]); out.push([...p[1], ...p[2]]); }
+    }
+  }
+  return out;
+}
+
+function cosKV(m, kx, ky) {
+  const [vx, vy] = vg(m, kx, ky), k = Math.hypot(kx, ky), v = Math.hypot(vx, vy);
+  return k > 0 && v > 0 ? (kx*vx + ky*vy)/(k*v) : 0;
+}
+
+// Newton projection of a point onto the level f0 along the gradient
+function project(m, kx, ky, f0) {
+  for (let it = 0; it < 8; it++) {
+    const F = m.f(kx, ky) - f0, h = 0.01;
+    const gx = (m.f(kx + h, ky) - m.f(kx - h, ky))/(2*h), gy = (m.f(kx, ky + h) - m.f(kx, ky - h))/(2*h);
+    const g2 = gx*gx + gy*gy;
+    if (!isFinite(F) || !(g2 > 0)) break;
+    kx -= F*gx/g2; ky -= F*gy/g2;
+    if (Math.abs(F) < 1e-7) break;
+  }
+  return [kx, ky];
+}
+
+function snap(m, segs, px, py, f0) {
+  let best = null, bd = Infinity;
+  for (const [x1, y1, x2, y2] of segs) {
+    const dx = x2 - x1, dy = y2 - y1, L = dx*dx + dy*dy;
+    const t = L > 0 ? Math.max(0, Math.min(1, ((px - x1)*dx + (py - y1)*dy)/L)) : 0;
+    const qx = x1 + t*dx, qy = y1 + t*dy, d = (qx - px)**2 + (qy - py)**2;
+    if (d < bd) { bd = d; best = [qx, qy]; }
+  }
+  return best ? {k: project(m, best[0], best[1], f0), dist: Math.sqrt(bd)} : null;
+}
+
+// position of a point among the crossings of its ray from k = 0: inner if another crossing lies further out
+function contourName(m, kx, ky, f0) {
+  const k = Math.hypot(kx, ky), ux = kx/k, uy = ky/k, step = 0.1;
+  let prev = m.f(ux*(k + 0.3), uy*(k + 0.3)) - f0;
+  for (let r = k + 0.3 + step; r <= m.kmax; r += step) {
+    const cur = m.f(ux*r, uy*r) - f0;
+    if (isFinite(prev) && isFinite(cur) && (prev < 0) !== (cur < 0)) return "inner";
+    prev = cur;
+  }
+  return "outer";
+}
+
+// phase matching at an interface along t = (cos psi, sin psi); incidence from the side of n = (-sin psi, cos psi),
+// or from the opposite side when the group velocity of the chosen wave points towards +n
+function phaseMatch(m, ki, f0, psiDeg) {
+  const ps = psiDeg*Math.PI/180, t = [Math.cos(ps), Math.sin(ps)];
+  let n = [-Math.sin(ps), Math.cos(ps)];
+  const [kx, ky] = project(m, ki[0], ki[1], f0);
+  const v = vg(m, kx, ky);
+  // the wave keeps the clicked k; if its group velocity points to the +n side, it comes from the -n side
+  let otherSide = false;
+  if (v[0]*n[0] + v[1]*n[1] > 0) { n = [-n[0], -n[1]]; otherSide = true; }
+  const kt = kx*t[0] + ky*t[1], qi = kx*n[0] + ky*n[1];
+  const vti = v[0]*t[0] + v[1]*t[1], vni = v[0]*n[0] + v[1]*n[1];
+  const sLat = Math.abs(vti) > 1e-9 ? Math.sign(vti) : 1;
+  const K = m.kmax, dq = 0.02, roots = [];
+  const g = q => m.f(kt*t[0] + q*n[0], kt*t[1] + q*n[1]) - f0;
+  let qa = -K, ga = g(qa);
+  for (let q = -K + dq; q <= K; q += dq) {
+    const gb = g(q);
+    if (isFinite(ga) && isFinite(gb) && (ga < 0) !== (gb < 0)) {
+      let lo = q - dq, hi = q, glo = ga;
+      for (let it = 0; it < 40; it++) {
+        const mid = 0.5*(lo + hi), gm = g(mid);
+        if ((gm < 0) === (glo < 0)) { lo = mid; glo = gm; } else hi = mid;
+      }
+      roots.push(0.5*(lo + hi));
+    }
+    ga = gb;
+  }
+  const waves = roots.map(q => {
+    const k = [kt*t[0] + q*n[0], kt*t[1] + q*n[1]], w = vg(m, k[0], k[1]);
+    const wt = w[0]*t[0] + w[1]*t[1], wn = w[0]*n[0] + w[1]*n[1];
+    const kk = Math.hypot(k[0], k[1]), vv = Math.hypot(w[0], w[1]);
+    return {k, kt, kn: q, vg: w, v: vv, kabs: kk, cos: (k[0]*w[0] + k[1]*w[1])/(kk*vv),
+            role: wn > 0 ? "R" : "T", angle: Math.atan2(sLat*wt, Math.abs(wn))*180/Math.PI + 0,
+            cont: contourName(m, k[0], k[1], f0)};
+  });
+  let incW = null;                         // the incident wave itself (continues behind a groove)
+  for (const w of waves) if (w.role === "T" && Math.abs(w.kn - qi) < 0.3 && (!incW || Math.abs(w.kn - qi) < Math.abs(incW.kn - qi))) incW = w;
+  // names: r1 = specular (k_n -> -k_n of the incident), the other reflected by beam angle; t1 = the incident wave
+  // continued; t_n = mirror of r_n where it exists, the rest after them by beam angle
+  const R = waves.filter(w => w.role === "R"), T = waves.filter(w => w.role === "T");
+  const tol = 0.3;
+  const spec = R.find(w => Math.abs(w.kn + qi) < tol);
+  const rest = R.filter(w => w !== spec).sort((a, b) => b.angle - a.angle);
+  let nr = spec ? 2 : 1;
+  if (spec) spec.name = "r1";
+  for (const w of rest) w.name = "r" + (nr++);
+  const inc = incW;
+  if (inc) inc.name = "t1";
+  const used = new Set(inc ? [inc] : []);
+  for (const r of R) {
+    const mt = T.find(w => !used.has(w) && Math.abs(w.kn + r.kn) < tol);
+    if (mt && r.name !== "r1") { mt.name = "t" + r.name.slice(1); used.add(mt); }
+  }
+  let nt = Math.max(1, ...R.map(r => +r.name.slice(1)));
+  for (const w of T.filter(w => !used.has(w)).sort((a, b) => b.angle - a.angle)) w.name = "t" + (++nt);
+  const incident = {k: [kx, ky], vg: v, kabs: Math.hypot(kx, ky), v: Math.hypot(v[0], v[1]),
+    cos: (kx*v[0] + ky*v[1])/(Math.hypot(kx, ky)*Math.hypot(v[0], v[1])), kt, kn: qi,
+    kAngle: Math.atan2(Math.abs(kt), Math.abs(qi))*180/Math.PI,
+    beam: Math.atan2(Math.abs(vti), Math.abs(vni))*180/Math.PI, cont: contourName(m, kx, ky, f0), otherSide,
+    grazing: Math.abs(vni) < 1e-3*Math.hypot(v[0], v[1])};
+  return {incident, reflected: R.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})),
+          transmitted: T.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})), t, n};
+}
+
+if (typeof module !== "undefined") module.exports = {femModel, thinModel, vg, sampleGrid, contour, cosKV, project, snap,
+  contourName, phaseMatch};
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const fmt = (x, n = 1) => { const s = x.toFixed(n); return Number(s) === 0 ? (0).toFixed(n) : s; };
+
+// ---------- data and models
+const D = JSON.parse($("femdata").textContent);
+const raw = atob(D.b64), bytes = new Uint8Array(raw.length);
+for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+const FEM = femModel(new Float32Array(bytes.buffer), D.nk, D.nth, D.dk, "CoFeB 20 nm, Q = 0.6, 250 mT (FEM)");
+
+const DEF = {model: "fem", d: 2, Q: 1.2, B: 380, K: 100, f: 9, psi: 0, view: "M", shade: true, trans: true,
+             ki: [60.8, 55.5], saved: []};
+let S = structuredClone(DEF);
+let M, G, segs = [], bins = [], res = null, hover = null;
+const shadeCv = document.createElement("canvas"), shadeCtx = shadeCv.getContext("2d");
+const cv = $("cv"), ctx = cv.getContext("2d");
+
+function save() { try { localStorage.setItem("ifc-tool-v1", JSON.stringify(S)); } catch (e) {} }
+function modelLabel() {
+  return S.model === "fem" ? FEM.label : `thin CoFeB film, d = ${S.d} nm, Q = ${S.Q}, ${S.B} mT (analytic model)`;
+}
+
+function buildModel() {
+  M = S.model === "fem" ? FEM : thinModel({d: S.d*1e-9, Q: S.Q, B: S.B/1000, kmax: S.K, label: modelLabel()});
+  G = sampleGrid(M, S.model === "fem" ? 160 : S.K, 401);
+  let lo = Infinity, hi = -Infinity;
+  for (const v of G.z) if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  G.lo = lo; G.hi = hi;
+  const fr = $("fr");
+  fr.min = (Math.floor(lo*100)/100).toFixed(2);
+  fr.max = (Math.ceil(hi*100)/100).toFixed(2);
+  $("thin").hidden = S.model !== "thin";
+  $("mnote").textContent = isFinite(lo)
+    ? `On this grid f runs from ${lo.toFixed(2)} to ${hi.toFixed(2)} GHz (|k| ≤ ${M.kmax.toFixed(0)} rad/µm).`
+    : "The uniform state is unstable for these parameters (no real frequencies).";
+}
+
+function css(v) {                                    // resolved colour of a custom property
+  const s = document.createElement("span");
+  s.style.color = `var(${v})`; s.style.display = "none";
+  document.body.appendChild(s);
+  const c = getComputedStyle(s).color; s.remove();
+  return c.match(/[\d.]+/g).slice(0, 3).map(Number);
+}
+let PAL;
+function palette() {
+  PAL = {};
+  for (const k of ["fwd", "bwd", "mid", "ink", "bg", "muted", "line", "soft", "accent", "rcol", "tcol"]) PAL[k] = css("--" + k);
+}
+const rgb = a => `rgb(${a.map(Math.round).join(",")})`;
+function cmap(c) {                                   // cos(k, v_g) in [-1, 1]
+  const t = Math.max(-1, Math.min(1, c)), a = t < 0 ? PAL.bwd : PAL.fwd, u = Math.abs(t);
+  return rgb(PAL.mid.map((m, i) => m + (a[i] - m)*u));
+}
+const roleCol = w => w.name === "i" ? rgb(PAL.ink) : w.role === "R" ? rgb(PAL.rcol) : rgb(PAL.tcol);
+const roleVar = w => w.name === "i" ? "var(--ink)" : w.role === "R" ? "var(--rcol)" : "var(--tcol)";
+
+function buildContour() {
+  segs = contour(G, S.f);
+  bins = Array.from({length: 41}, () => []);
+  for (const s of segs) {
+    const c = cosKV(M, (s[0] + s[2])/2, (s[1] + s[3])/2);
+    bins[Math.max(0, Math.min(40, Math.round((c + 1)*20)))].push(s);
+  }
+  const N = G.N;
+  shadeCv.width = N; shadeCv.height = N;
+  const img = shadeCtx.createImageData(N, N), sh = PAL.line;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const v = G.z[j*N + i], p = ((N - 1 - j)*N + i)*4;
+    img.data[p] = sh[0]; img.data[p + 1] = sh[1]; img.data[p + 2] = sh[2];
+    img.data[p + 3] = isFinite(v) && v < S.f ? 120 : 0;
+  }
+  shadeCtx.putImageData(img, 0, 0);
+}
+
+function solve() {
+  res = null;
+  let k = S.ki ? project(M, S.ki[0], S.ki[1], S.f) : null;
+  const bad = q => !q || !q.every(isFinite) || Math.abs(M.f(q[0], q[1]) - S.f) > 1e-4 || Math.hypot(...q) > M.kmax;
+  if (bad(k)) k = defaultIncident();
+  if (bad(k)) { S.ki = null; return; }
+  S.ki = k;
+  res = phaseMatch(M, k, S.f, S.psi);
+}
+
+// outermost crossing along the ray at 25 deg from the normal, towards the interface
+function defaultIncident() {
+  const ps = S.psi*Math.PI/180, a = 25*Math.PI/180;
+  const t = [Math.cos(ps), Math.sin(ps)], n = [-Math.sin(ps), Math.cos(ps)];
+  const u = [Math.sin(a)*t[0] - Math.cos(a)*n[0], Math.sin(a)*t[1] - Math.cos(a)*n[1]];
+  let best = null, prev = M.f(0, 0) - S.f;
+  for (let r = 0.1; r <= M.kmax; r += 0.1) {
+    const cur = M.f(u[0]*r, u[1]*r) - S.f;
+    if (isFinite(prev) && isFinite(cur) && (prev < 0) !== (cur < 0)) best = [u[0]*r, u[1]*r];
+    prev = cur;
+  }
+  return best;
+}
+
+// ---------- k-space plot. Model coordinates: kx along M. Screen: M frame, or interface frame (k_par horizontal)
+function view() {
+  const W = cv.clientWidth, K = G.K, sc = W/(2*K), c0 = W/2;
+  const ph = S.view === "I" ? S.psi*Math.PI/180 : 0, cs = Math.cos(ph), sn = Math.sin(ph);
+  // screen x = c0 + sc*(kx cos + ky sin), screen y = c0 - sc*(-kx sin + ky cos)
+  const P = (kx, ky) => [c0 + sc*(kx*cs + ky*sn), c0 - sc*(-kx*sn + ky*cs)];
+  const inv = (x, y) => { const u = (x - c0)/sc, v = (c0 - y)/sc; return [u*cs - v*sn, u*sn + v*cs]; };
+  return {W, K, sc, c0, ph, cs, sn, P, inv};
+}
+function arrow(x, y, dx, dy, col, len = 24) {
+  const L = Math.hypot(dx, dy); if (!(L > 0)) return;
+  const ux = dx/L, uy = dy/L, ex = x + ux*len, ey = y + uy*len;
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ex + ux*6, ey + uy*6); ctx.lineTo(ex - uy*4, ey + ux*4); ctx.lineTo(ex + uy*4, ey - ux*4); ctx.fill();
+}
+function draw() {
+  if (!G || !PAL) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth;
+  if (!W) return;
+  cv.width = Math.round(W*dpr); cv.height = Math.round(W*dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const V = view(), {K, sc, c0, cs, sn, P} = V;
+  ctx.fillStyle = rgb(PAL.bg); ctx.fillRect(0, 0, W, W);
+  if (S.shade) {                                     // image pixel (i, j) is k = (-K + i s, K - j s)
+    const s = G.s, a = sc*cs, b = sc*sn, c = sc*sn, d = -sc*cs;
+    ctx.save();
+    ctx.setTransform(dpr*a*s, dpr*b*s, -dpr*c*s, -dpr*d*s, dpr*(c0 - a*K + c*K), dpr*(c0 - b*K + d*K));
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(shadeCv, 0, 0);
+    ctx.restore();
+  }
+  // grid in screen axes (k_x, k_y in the M frame; k_par, k_perp in the interface frame)
+  const step = K > 120 ? 50 : K > 60 ? 20 : 10, X = u => c0 + u*sc, Y = v => c0 - v*sc;
+  ctx.font = "12px Inter, sans-serif"; ctx.textBaseline = "top"; ctx.fillStyle = rgb(PAL.muted);
+  ctx.strokeStyle = rgb(PAL.line); ctx.lineWidth = 0.6;
+  for (let v = -Math.floor(K/step)*step; v <= K; v += step) {
+    ctx.beginPath(); ctx.moveTo(X(v), 0); ctx.lineTo(X(v), W); ctx.moveTo(0, Y(v)); ctx.lineTo(W, Y(v)); ctx.stroke();
+    if (v !== 0) { ctx.textAlign = "left"; ctx.fillText(String(v), X(v) + 3, Y(0) + 3); ctx.fillText(String(v), X(0) + 3, Y(v) + 3); }
+  }
+  ctx.strokeStyle = rgb(PAL.muted); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(W, Y(0)); ctx.moveTo(X(0), 0); ctx.lineTo(X(0), W); ctx.stroke();
+  ctx.fillStyle = rgb(PAL.ink); ctx.font = "13px Inter, sans-serif";
+  const iv = S.view === "I";
+  ctx.textAlign = "right"; ctx.fillText(iv ? "k∥ (rad/µm)" : "kx ∥ M (rad/µm)", W - 6, Y(0) + 18);
+  ctx.textAlign = "left"; ctx.fillText(iv ? "k⊥ (rad/µm)" : "ky (rad/µm)", X(0) + 6, 6);
+  // interface direction (dashed) and the direction of M (arrow in the corner)
+  const ps = S.psi*Math.PI/180, t = [Math.cos(ps), Math.sin(ps)], n = [-Math.sin(ps), Math.cos(ps)];
+  ctx.setLineDash([6, 5]); ctx.strokeStyle = rgb(PAL.ink); ctx.lineWidth = 1;
+  const a1 = P(-3*K*t[0], -3*K*t[1]), a2 = P(3*K*t[0], 3*K*t[1]);
+  ctx.beginPath(); ctx.moveTo(...a1); ctx.lineTo(...a2); ctx.stroke(); ctx.setLineDash([]);
+  {
+    const [mx, my] = [cs, sn], ox = W - 46, oy = 44;
+    ctx.beginPath(); ctx.arc(ox, oy, 30, 0, 2*Math.PI); ctx.fillStyle = rgb(PAL.bg); ctx.fill();
+    arrow(ox - 18*mx, oy - 18*my, mx, my, rgb(PAL.ink), 30);
+    ctx.font = "600 13px Inter, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = rgb(PAL.ink); ctx.fillText("M", ox - 20*my, oy + 20*mx - 4);
+  }
+  // limit of the data or of the computed range of k
+  ctx.setLineDash([2, 4]); ctx.strokeStyle = rgb(PAL.muted); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(c0, c0, M.kmax*sc, 0, 2*Math.PI); ctx.stroke(); ctx.setLineDash([]);
+  // contours coloured by cos(k, v_g)
+  ctx.lineWidth = 2.4; ctx.lineCap = "round";
+  bins.forEach((b, i) => {
+    if (!b.length) return;
+    ctx.strokeStyle = cmap(i/20 - 1); ctx.beginPath();
+    for (const s of b) { ctx.moveTo(...P(s[0], s[1])); ctx.lineTo(...P(s[2], s[3])); }
+    ctx.stroke();
+  });
+  // phase-matching line and waves
+  if (res) {
+    const kt = res.incident.kt;
+    ctx.setLineDash([3, 4]); ctx.strokeStyle = rgb(PAL.accent); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(...P(kt*t[0] - 3*K*n[0], kt*t[1] - 3*K*n[1])); ctx.lineTo(...P(kt*t[0] + 3*K*n[0], kt*t[1] + 3*K*n[1])); ctx.stroke();
+    ctx.setLineDash([]);
+    const list = [...res.reflected, ...(S.trans ? res.transmitted.filter(w => w.name !== "t1") : []), {...res.incident, name: "i"}];
+    ctx.font = "600 13px Inter, sans-serif"; ctx.textBaseline = "middle";
+    for (const w of list) {
+      const [x, y] = P(w.k[0], w.k[1]);
+      const [gx, gy] = P(w.k[0] + w.vg[0], w.k[1] + w.vg[1]), dx = gx - x, dy = gy - y;
+      const col = roleCol(w);
+      arrow(x, y, dx, dy, col);
+      ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 2*Math.PI);
+      ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = rgb(PAL.bg); ctx.stroke();
+      const lab = w.name === "i" && S.trans ? "i = t1" : w.name;
+      const L = Math.hypot(dx, dy) || 1, lx = x - 16*dx/L, ly = y - 16*dy/L;
+      ctx.textAlign = dx > 0 ? "right" : "left";
+      ctx.lineWidth = 4; ctx.strokeStyle = rgb(PAL.bg); ctx.strokeText(lab, lx, ly);
+      ctx.fillStyle = col; ctx.fillText(lab, lx, ly);
+    }
+  }
+  if (hover) {
+    ctx.beginPath(); ctx.arc(...P(hover[0], hover[1]), 8, 0, 2*Math.PI);
+    ctx.strokeStyle = rgb(PAL.accent); ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+// ---------- results
+const kind = w => w.cos < 0 ? "backward" : "forward";
+function waveRow(w, name) {
+  const lam = 2*Math.PI/w.kabs*1e3, cls = w.cos < 0 ? "b" : "f";
+  return `<tr><td class="w" style="--c:${roleVar({...w, name})}">${name}</td><td>${w.cont}</td><td>${fmt(w.kt)}</td><td>${fmt(w.kn)}</td><td>${fmt(w.k[0])}</td><td>${fmt(w.k[1])}</td>`
+    + `<td>${fmt(w.kabs)}</td><td>${lam.toFixed(0)}</td><td class="${cls}">${fmt(w.cos, 2)}</td>`
+    + `<td>${name === "i" ? fmt(w.beam) : fmt(w.angle)}</td><td>${w.v.toFixed(3)}</td></tr>`;
+}
+function describe() {
+  if (!res) return "";
+  const I = res.incident;
+  const one = w => `${w.name} (${w.cont}, |k| ${fmt(w.kabs)}, ${kind(w)}, ${fmt(w.angle)}°)`;
+  let s = `f = ${S.f.toFixed(2)} GHz, ${modelLabel()}, interface at ${fmt(S.psi, 1)}° to M: incident on the ${I.cont} contour, ${kind(I)} wave, `
+    + `k_i = (${fmt(I.k[0])}, ${fmt(I.k[1])}) rad/µm (k_x ∥ M), k∥ = ${fmt(I.kt)}, |k| = ${fmt(I.kabs)}, k at ${fmt(I.kAngle)}° from the normal, beam ${fmt(I.beam)}°, |v_g| = ${I.v.toFixed(3)} km/s`
+    + (I.otherSide ? " (incident from the other side of the interface)" : "")
+    + `; reflected: ${res.reflected.map(one).join(", ") || "none"}`;
+  if (S.trans) s += `; transmitted (groove): ${res.transmitted.map(one).join(", ") || "none"}`;
+  return s;
+}
+function rays() {
+  const svg = $("rays"), O = [200, 118], L = 96;
+  let h = `<line x1="10" y1="${O[1]}" x2="390" y2="${O[1]}" stroke="var(--ink)" stroke-width="2"/>`
+    + `<line x1="${O[0]}" y1="12" x2="${O[0]}" y2="224" stroke="var(--muted)" stroke-dasharray="3 4"/>`
+    + `<text x="384" y="${O[1] - 8}" text-anchor="end" font-size="12" fill="var(--muted)">interface</text>`;
+  if (res) {
+    const I = res.incident, t = res.t, n = res.n;
+    const comp = v => [v[0]*t[0] + v[1]*t[1], v[0]*n[0] + v[1]*n[1]];
+    const [it] = comp(I.vg), sl = Math.abs(it) > 1e-9 ? Math.sign(it) : 1;
+    const P = (a, b) => [O[0] + sl*a, O[1] - b];
+    const ray = (w, lab, inc) => {
+      const [a, b] = comp(w.vg), m = Math.hypot(a, b), ua = a/m, ub = b/m;
+      const [x1, y1] = inc ? P(-L*ua, -L*ub) : O, [x2, y2] = inc ? O : P(L*ua, L*ub);
+      const col = roleVar(inc ? {name: "i"} : w), dash = w.cos < 0 ? ` stroke-dasharray="7 4"` : "";
+      const dx = x2 - x1, dy = y2 - y1, dl = Math.hypot(dx, dy), ux = dx/dl, uy = dy/dl;
+      const hx = inc ? O[0] - ux*4 : x2, hy = inc ? O[1] - uy*4 : y2;
+      const head = `${hx + ux*2},${hy + uy*2} ${hx - ux*9 - uy*4.5},${hy - uy*9 + ux*4.5} ${hx - ux*9 + uy*4.5},${hy - uy*9 - ux*4.5}`;
+      const tx = inc ? x1 : x2 + ux*10, ty = inc ? y1 - 6 : y2 + uy*10;
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="2.4"${dash}/>`
+        + `<polygon points="${head}" fill="${col}"/>`
+        + `<text x="${tx}" y="${ty}" text-anchor="${tx < O[0] - 4 ? "end" : tx > O[0] + 4 ? "start" : "middle"}" dominant-baseline="middle" font-size="13" font-weight="600" fill="${col}">${lab}</text>`;
+    };
+    h += ray(I, `i ${fmt(I.beam)}°`, true);
+    for (const w of res.reflected) h += ray(w, `${w.name} ${fmt(w.angle, 0)}°`, false);
+    if (S.trans) for (const w of res.transmitted) h += ray(w, `${w.name} ${fmt(w.angle, 0)}°`, false);
+  }
+  svg.innerHTML = h;
+}
+function render() {
+  const tb = $("tb"), warn = [];
+  if (!res) {
+    $("incTxt").textContent = "No incident wave: click a contour.";
+    tb.innerHTML = ""; $("warn").textContent = ""; rays(); return;
+  }
+  const I = res.incident;
+  $("incTxt").textContent = `${modelLabel()}, f = ${S.f.toFixed(2)} GHz, interface at ${fmt(S.psi, 1)}° to M. Incident wave: ${I.cont} contour, ${kind(I)} `
+    + `(cos = ${fmt(I.cos, 2)}), k = (${fmt(I.k[0])}, ${fmt(I.k[1])}) rad/µm, |k| = ${fmt(I.kabs)} (λ = ${(2*Math.PI/I.kabs*1e3).toFixed(0)} nm), `
+    + `k at ${fmt(I.kAngle)}° from the normal, beam ${fmt(I.beam)}°, |v_g| = ${I.v.toFixed(3)} km/s.`;
+  if (I.otherSide) warn.push("The group velocity of this wave points to the other side, so it is taken as incident from that side (normal reversed); k stays as chosen.");
+  if (I.grazing) warn.push("v_g is almost parallel to the interface: grazing wave.");
+  $("warn").textContent = warn.join(" ");
+  tb.innerHTML = waveRow(I, "i") + res.reflected.map(w => waveRow(w, w.name)).join("")
+    + (S.trans ? res.transmitted.map(w => waveRow(w, w.name)).join("") : "");
+  rays();
+}
+function renderSaved() {
+  $("saved").innerHTML = S.saved.map(() => "<li></li>").join("");
+  [...$("saved").children].forEach((li, i) => { li.textContent = S.saved[i]; });
+}
+
+// ---------- updates
+function syncInputs() {
+  $("model").value = S.model; $("d").value = S.d; $("Q").value = S.Q; $("B").value = S.B; $("K").value = S.K;
+  $("fr").value = S.f; $("f").value = S.f; $("fval").textContent = S.f.toFixed(2);
+  $("ar").value = S.psi; $("psi").value = S.psi; $("aval").textContent = fmt(S.psi, 1);
+  $("shade").checked = S.shade; $("trans").checked = S.trans;
+  $("par").classList.toggle("on", S.psi % 180 === 0); $("perp").classList.toggle("on", S.psi % 180 === 90);
+  $("vM").classList.toggle("on", S.view !== "I"); $("vI").classList.toggle("on", S.view === "I");
+  if (res) { $("kix").value = fmt(res.incident.k[0], 2); $("kiy").value = fmt(res.incident.k[1], 2); }
+}
+function refresh() { buildContour(); solve(); syncInputs(); render(); draw(); save(); }
+function update() { solve(); syncInputs(); render(); draw(); save(); }
+function setF(v) { if (isFinite(v)) { S.f = Math.round(v*1000)/1000; refresh(); } }
+function setPsi(v) { if (isFinite(v)) { S.psi = Math.max(0, Math.min(180, v)); update(); } }
+
+$("model").addEventListener("change", e => {
+  S.model = e.target.value; buildModel();
+  S.f = S.model === "fem" ? 9 : Math.round((G.lo + 0.15*(G.hi - G.lo))*100)/100;
+  buildContour(); S.ki = defaultIncident(); refresh();
+});
+for (const id of ["d", "Q", "B", "K"]) $(id).addEventListener("change", e => {
+  const v = parseFloat(e.target.value); if (!isFinite(v)) return;
+  S[id] = v; buildModel(); refresh();
+});
+$("fr").addEventListener("input", e => setF(parseFloat(e.target.value)));
+$("f").addEventListener("change", e => setF(parseFloat(e.target.value)));
+$("ar").addEventListener("input", e => setPsi(parseFloat(e.target.value)));
+$("psi").addEventListener("change", e => setPsi(parseFloat(e.target.value)));
+$("par").addEventListener("click", () => setPsi(0));
+$("perp").addEventListener("click", () => setPsi(90));
+$("vM").addEventListener("click", () => { S.view = "M"; syncInputs(); draw(); save(); });
+$("vI").addEventListener("click", () => { S.view = "I"; syncInputs(); draw(); save(); });
+$("shade").addEventListener("change", e => { S.shade = e.target.checked; draw(); save(); });
+$("trans").addEventListener("change", e => { S.trans = e.target.checked; render(); draw(); save(); });
+$("setk").addEventListener("click", () => {
+  const x = parseFloat($("kix").value), y = parseFloat($("kiy").value);
+  if (isFinite(x) && isFinite(y)) { S.ki = [x, y]; update(); }
+});
+const PRESETS = {A0: {psi: 0, ki: [0, -131.9]}, A: {psi: 90, ki: [129.6, 0]}, B: {psi: 0, ki: [94.0, -76.6]}, C: {psi: 0, ki: [60.8, 55.5]}};
+$("preset").addEventListener("change", e => {
+  const p = PRESETS[e.target.value]; if (!p) return;
+  S.model = "fem"; S.f = 9; S.psi = p.psi; S.ki = p.ki.slice();
+  buildModel(); refresh(); e.target.value = "";
+});
+
+function kAt(ev) {
+  const r = cv.getBoundingClientRect(), V = view();
+  return [...V.inv(ev.clientX - r.left, ev.clientY - r.top), V.sc];
+}
+cv.addEventListener("pointermove", ev => {
+  const [x, y, sc] = kAt(ev), s = snap(M, segs, x, y, S.f);
+  if (s && s.dist*sc < 14) {
+    hover = s.k;
+    const [vx, vy] = vg(M, ...s.k), kk = Math.hypot(...s.k), c = cosKV(M, ...s.k);
+    $("hover").textContent = `k = (${fmt(s.k[0])}, ${fmt(s.k[1])}) rad/µm, |k| = ${fmt(kk)} (λ = ${(2*Math.PI/kk*1e3).toFixed(0)} nm), `
+      + `cos(k, v_g) = ${fmt(c, 2)} (${c < 0 ? "backward" : "forward"}), |v_g| = ${Math.hypot(vx, vy).toFixed(3)} km/s, ${contourName(M, ...s.k, S.f)} contour`;
+  } else hover = null;
+  draw();
+});
+cv.addEventListener("pointerleave", () => { hover = null; draw(); });
+cv.addEventListener("click", ev => {
+  const [x, y, sc] = kAt(ev), s = snap(M, segs, x, y, S.f);
+  if (!s || s.dist*sc > 24) { $("warn").textContent = "Click closer to a contour."; return; }
+  S.ki = s.k; update();
+});
+
+let msgT;
+function msg(s) { $("copied").textContent = s; clearTimeout(msgT); msgT = setTimeout(() => $("copied").textContent = "", 2500); }
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); msg("Copied."); }
+  catch (e) { msg("The browser did not allow copying; the text is in the list below."); }
+}
+$("copy").addEventListener("click", () => { if (res) copy(describe()); });
+$("add").addEventListener("click", () => { if (!res) return; S.saved.push(describe()); renderSaved(); save(); msg("Added to the list."); });
+$("copyAll").addEventListener("click", () => {
+  if (S.saved.length) copy("Incident waves:\n" + S.saved.map((s, i) => `${i + 1}. ${s}`).join("\n"));
+});
+$("clear").addEventListener("click", () => { S.saved = []; renderSaved(); save(); });
+addEventListener("claude:export", e => e.detail.setRows("#saved", S.saved.map((s, i) => ({"no.": String(i + 1), "incident wave and result": s}))));
+
+const ro = new ResizeObserver(draw); ro.observe(cv);
+const themeObs = new MutationObserver(() => { palette(); buildContour(); draw(); rays(); });
+themeObs.observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { palette(); buildContour(); draw(); rays(); });
+
+function start(data) {
+  let st = data && data.S;
+  if (!st) { try { st = JSON.parse(localStorage.getItem("ifc-tool-v1")); } catch (e) { st = null; } }
+  if (st && typeof st === "object") S = Object.assign(structuredClone(DEF), st);
+  if (!Array.isArray(S.saved)) S.saved = [];
+  palette(); buildModel();
+  refresh(); renderSaved();
+}
+window.claude?.hot?.snapshot?.(() => ({S}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

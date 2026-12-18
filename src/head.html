@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IFC phase matching</title>
+<meta name="claude:search" content="Interactive tool for spin-wave reflection and refraction by phase matching on isofrequency contours (IFC). Click a point on the contour to choose the incident wave; the page finds the reflected and transmitted waves, their wavevectors, group-velocity directions and beam angles, and draws them in k-space and as rays. Contours are coloured by the cosine of the angle between k and the group velocity, so forward and backward waves are told apart. Models: FEM surface of a 20 nm CoFeB film at 250 mT and the analytic thin-film model; the view can keep either the magnetisation or the interface fixed.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--ink:light-dark(#0d0f11,#eef1f3);--panel:light-dark(#d5dbe0,#22272c);--muted:light-dark(#4c5560,#a3adb7);--line:light-dark(#b9c1c8,#3a4249);--soft:light-dark(#eef1f3,#1d2125);--accent:#e8251a;--fwd:light-dark(#2166ac,#6fa8e0);--bwd:light-dark(#b2182b,#ef6f6c);--mid:light-dark(#9a9a9a,#8a8a8a);--rcol:light-dark(#e06a10,#ff9955);--tcol:light-dark(#00897b,#33c2b0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+header{padding:20px max(4vw,16px) 12px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(28px,4vw,40px)}
+header p{margin:0;color:var(--muted);max-width:62ch}
+.main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;padding:0 max(4vw,16px) 20px;max-width:1240px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.plot{background:var(--soft);border-radius:8px;padding:12px}
+#cv{width:100%;aspect-ratio:1;display:block;touch-action:manipulation;cursor:crosshair;border-radius:4px}
+.cbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:10px;font-size:14px;color:var(--muted)}
+.cbar i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--bwd),var(--mid),var(--fwd))}
+.keys{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;font-size:14px;color:var(--muted)}
+.keys span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--c);border:2px solid var(--c)}
+#hover{min-height:1.5em;font-size:14px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.ctl{background:var(--panel);border-radius:8px;padding:16px;display:grid;gap:14px;align-content:start}
+.ctl label{display:grid;gap:4px;font-size:14px;font-weight:500}
+.ctl input[type=number],.ctl select{min-height:44px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);width:100%}
+.ctl input[type=range]{width:100%;accent-color:var(--accent);min-height:32px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.row>label{flex:1 1 90px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{flex:1 1 140px}
+.chk{display:flex!important;grid-template-columns:none;align-items:center;gap:10px;font-weight:400!important;min-height:32px}
+.chk input{width:20px;height:20px;accent-color:var(--accent)}
+.note{font-size:13px;color:var(--muted);margin:0}
+#thin[hidden]{display:none}
+.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header>
+  <h1>IFC phase matching</h1>
+  <p>Click a contour to choose the incident wave. The contour colour is the cosine of the angle between k and v<sub>g</sub>: blue for forward waves, red for backward waves.</p>
+</header>
+<div class="main">
+  <section class="plot" aria-label="Isofrequency contours">
+    <canvas id="cv" tabindex="0" aria-label="k-plane: click a contour to choose the incident wave"></canvas>
+    <div class="cbar"><span>−1 backward</span><i></i><span>+1 forward</span></div>
+    <div class="keys"><span style="--c:var(--ink)">incident (i)</span><span style="--c:var(--rcol)">reflected (r)</span><span style="--c:var(--tcol)">transmitted (t)</span></div>
+    <div id="hover">Hover over a contour to read k and cos(k, v<sub>g</sub>).</div>
+  </section>
+  <section class="ctl" aria-label="Settings">
+    <label><span>Model</span>
+      <select id="model">
+        <option value="fem">CoFeB 20 nm, Q = 0.6, 250 mT (FEM)</option>
+        <option value="thin">Thin CoFeB film, analytic model</option>
+      </select>
+    </label>
+    <div id="thin" class="row" hidden>
+      <label><span>d (nm)</span><input id="d" type="number" step="0.1" min="0.5" value="2"></label>
+      <label><span>Q</span><input id="Q" type="number" step="0.01" min="0" value="1.2"></label>
+      <label><span>μ<sub>0</sub>H (mT)</span><input id="B" type="number" step="0.1" min="0" value="380"></label>
+      <label><span>k range (rad/µm)</span><input id="K" type="number" step="5" min="20" max="400" value="100"></label>
+    </div>
+    <label><span>Frequency: <b id="fval"></b> GHz</span>
+      <input id="fr" type="range" min="6" max="16" step="0.01" value="9">
+    </label>
+    <label><span>Angle between M (field) and the interface: <b id="aval"></b>°</span>
+      <input id="ar" type="range" min="0" max="180" step="0.5" value="0">
+    </label>
+    <div class="row">
+      <label><span>f (GHz)</span><input id="f" type="number" step="0.01" value="9"></label>
+      <label><span>angle (°)</span><input id="psi" type="number" step="0.5" min="0" max="180" value="0"></label>
+    </div>
+    <div class="seg" role="group" aria-label="Interface direction">
+      <button id="par" type="button">interface ∥ M</button>
+      <button id="perp" type="button">interface ⟂ M</button>
+    </div>
+    <div class="seg" role="group" aria-label="View">
+      <button id="vM" type="button">M fixed (k<sub>x</sub> ∥ M)</button>
+      <button id="vI" type="button">interface fixed (field rotates)</button>
+    </div>
+    <div class="row">
+      <label><span>incident k<sub>x</sub></span><input id="kix" type="number" step="0.1"></label>
+      <label><span>incident k<sub>y</sub></span><input id="kiy" type="number" step="0.1"></label>
+      <button id="setk" type="button">Set</button>
+    </div>
+    <label><span>Case from the angles_20nm runs (FEM, 9 GHz)</span>
+      <select id="preset">
+        <option value="">choose…</option>
+        <option value="A0">A0: outer, normal incidence, k ⟂ M</option>
+        <option value="A">A: outer, k ∥ M, interface ⟂ M</option>
+        <option value="B">B: outer, k at 50.8°</option>
+        <option value="C">C: inner, backward wave, k at 47.6°</option>
+      </select>
+    </label>
+    <label class="chk"><input id="shade" type="checkbox" checked><span>shade f &lt; f<sub>0</sub></span></label>
+    <label class="chk"><input id="trans" type="checkbox" checked><span>transmitted waves (groove: same medium on both sides)</span></label>
+    <p class="note" id="mnote"></p>
+    <p class="note">k<sub>x</sub> along M, k<sub>y</sub> perpendicular to M (rad/µm). A point typed in or chosen from the list is moved onto the contour. With the interface fixed, the angle slider rotates the field and the contour turns with M.</p>
+  </section>
+</div>
